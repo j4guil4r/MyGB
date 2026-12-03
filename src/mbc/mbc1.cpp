@@ -85,3 +85,20 @@ void MBC1::write(Word address, Byte value) {
         }
     }
 }
+
+size_t MBC1::getRomBank0Offset() const {
+    size_t totalRomBanks = rom.size() / 0x4000;
+    if (totalRomBanks == 0) totalRomBanks = 1;
+
+    Byte zeroBank = (bankingMode == 1) ? static_cast<Byte>(currentRAMBank << 5) : 0;
+    zeroBank = static_cast<Byte>(zeroBank % totalRomBanks);
+    return static_cast<size_t>(zeroBank) * 0x4000;
+}
+
+size_t MBC1::getRomBankNOffset() const {
+    size_t totalRomBanks = rom.size() / 0x4000;
+    if (totalRomBanks == 0) totalRomBanks = 1;
+
+    Byte romBankToUse = static_cast<Byte>(currentROMBank % totalRomBanks);
+    return static_cast<size_t>(romBankToUse) * 0x4000;
+}

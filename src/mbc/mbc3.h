@@ -14,4 +14,7 @@ public:
 
     Byte read(Word address) const override;
     void write(Word address, Byte value) override;
+
+    [[nodiscard]] size_t getRomBank0Offset() const override;
+    [[nodiscard]] size_t getRomBankNOffset() const override;
 };

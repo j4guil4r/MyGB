@@ -1,12 +1,18 @@
 #pragma once
 #include "types.h"
-#include <vector>
+#include <array>
 #include <cstddef>
 
 class APU{
 private:
-    std::vector<float> audioBuffer;
     static constexpr size_t MAX_AUDIO_BUFFER_SAMPLES = 16384;
+    static constexpr size_t AUDIO_BUFFER_MASK = MAX_AUDIO_BUFFER_SAMPLES - 1;
+    static constexpr int CYCLES_PER_SAMPLE = 4194304 / 44100;
+
+    std::array<float, MAX_AUDIO_BUFFER_SAMPLES> audioBuffer{};
+    size_t readPos = 0;
+    size_t writePos = 0;
+    size_t availableSamples = 0;
     bool soundEnabled;
 
     // --- CANAL 1: Onda Cuadrada con Barrido ---
@@ -135,13 +141,9 @@ private:
     bool sweepHasCalculatedWithNegate = false;
     Byte sampleBuffer = 0;
 
-    void tick();
-    void tickChannel1();
-    void tickChannel2();
-    void tickChannel3();
-    void tickChannel4();
     void tickFrameSequencer();
-    
+    void mixAudioSample();
+
     int waveAccessWindow = 0;
 
 public:

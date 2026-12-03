@@ -83,3 +83,11 @@ void MBC3::write(Word address, Byte value) {
         }
     }
 }
+
+size_t MBC3::getRomBank0Offset() const {
+    return 0;
+}
+
+size_t MBC3::getRomBankNOffset() const {
+    return static_cast<size_t>(currentROMBank) * 0x4000;
+}

@@ -507,219 +507,229 @@ void APU::write(Word address, Byte value) {
 }
 
 void APU::step(int cycles) {
-    
     if (soundEnabled) {
-        for (int i = 0; i < cycles; ++i) {
-            tick();
+        // Canal 1
+        timer1 -= cycles;
+        if (timer1 <= 0) {
+            int reload = (2048 - frequency1) * 4;
+            if (reload == 0) reload = 4;
+            while (timer1 <= 0) {
+                timer1 += reload;
+                dutyPointer1 = (dutyPointer1 + 1) & 7;
+            }
+        }
+
+        // Canal 2
+        timer2 -= cycles;
+        if (timer2 <= 0) {
+            int reload = (2048 - frequency2) * 4;
+            if (reload == 0) reload = 4;
+            while (timer2 <= 0) {
+                timer2 += reload;
+                dutyPointer2 = (dutyPointer2 + 1) & 7;
+            }
+        }
+
+        // Canal 3 (+ ventana de acceso a Wave RAM en el último T-ciclo)
+        waveAccessWindow = 0;
+        timer3 -= cycles;
+        if (timer3 <= 0) {
+            int reload = (2048 - frequency3) * 2;
+            if (reload == 0) reload = 2;
+            while (timer3 <= 0) {
+                timer3 += reload;
+                sampleBuffer = waveRam[wavePointer >> 1];
+                wavePointer = (wavePointer + 1) & 31;
+            }
+            if (timer3 == reload) {
+                waveAccessWindow = 1;
+            }
+        }
+
+        // Canal 4 (LFSR)
+        timer4 -= cycles;
+        if (timer4 <= 0) {
+            const int divisorCode = NR43 & 0x07;
+            const int shift = (NR43 >> 4) & 0x0F;
+            const int divisor = (divisorCode == 0) ? 8 : (divisorCode * 16);
+            int reload = divisor << shift;
+            if (reload <= 0) reload = 8;
+
+            while (timer4 <= 0) {
+                timer4 += reload;
+                const int xorBit = (lfsr & 1) ^ ((lfsr >> 1) & 1);
+                lfsr >>= 1;
+                lfsr |= (xorBit << 14);
+
+                if ((NR43 & 0x08) != 0) {
+                    lfsr &= ~0x40;
+                    lfsr |= (xorBit << 6);
+                }
+            }
+        }
+
+        // Frame Sequencer (512 Hz = cada 8192 T-ciclos)
+        frameSequencerTimer -= cycles;
+        if (frameSequencerTimer <= 0) [[unlikely]] {
+            while (frameSequencerTimer <= 0) {
+                frameSequencerTimer += 8192;
+                tickFrameSequencer();
+            }
         }
     }
 
-    runMixer(cycles);
-}
-
-void APU::tick(){
-    if (!soundEnabled) return;
-    if (waveAccessWindow > 0) {
-        waveAccessWindow--;
-    }
-    
-    tickChannel1();
-    tickChannel2();
-    tickChannel3();
-    tickChannel4();
-    tickFrameSequencer();
-}
-
-void APU::tickChannel1() {
-    timer1--;
-    if (timer1 <= 0) {
-        int reload = (2048 - frequency1) * 4;
-        if (reload == 0) reload = 4; 
-        
-        timer1 += reload;
-        dutyPointer1 = (dutyPointer1 + 1) % 8;
-    }
-}
-
-void APU::tickChannel2() {
-    timer2--;
-    if (timer2 <= 0) {
-        int reload = (2048 - frequency2) * 4;
-        if (reload == 0) reload = 4;
-        
-        timer2 += reload;
-        dutyPointer2 = (dutyPointer2 + 1) % 8;
-    }
-}
-
-void APU::tickChannel3() {
-    timer3--;
-    if (timer3 <= 0) {
-        int reload = (2048 - frequency3) * 2;
-        if (reload == 0) reload = 2;
-        
-        timer3 += reload;
-
-        sampleBuffer = waveRam[wavePointer / 2];
-        waveAccessWindow = 1;
-        wavePointer = (wavePointer + 1) & 31;
-    }
-}
-
-void APU::tickChannel4() {
-    timer4--;
-    if (timer4 <= 0) {
-        int divisorCode = NR43 & 0x07;
-        int shift = (NR43 >> 4) & 0x0F;
-        int divisor = (divisorCode == 0) ? 8 : (divisorCode * 16);
-        
-        timer4 += (divisor << shift);
-        if (timer4 <= 0) timer4 = 8; 
-
-        // --- ALGORITMO LFSR PARA EL RUIDO ---
-        int xorBit = (lfsr & 1) ^ ((lfsr >> 1) & 1);
-        lfsr >>= 1; 
-        lfsr |= (xorBit << 14);
-        
-        if ((NR43 & 0x08) != 0) {
-            lfsr &= ~0x40;          
-            lfsr |= (xorBit << 6);  
-        }
+    sampleCounter += cycles;
+    if (sampleCounter >= CYCLES_PER_SAMPLE) [[unlikely]] {
+        runMixer(0);
     }
 }
 
 void APU::tickFrameSequencer() {
-    frameSequencerTimer--;
-    if (frameSequencerTimer <= 0) {
-        frameSequencerTimer += 8192;
+    switch (frameSequencerStep) {
+        case 0:
+        case 4:
+            // 256 Hz: Reloj de Longitud
+            tickLength(lengthEnabled1, lengthTimer1, channel1On);
+            tickLength(lengthEnabled2, lengthTimer2, channel2On);
+            tickLength(lengthEnabled3, lengthTimer3, channel3On);
+            tickLength(lengthEnabled4, lengthTimer4, channel4On);
+            break;
+        case 2:
+        case 6:
+            // 256 Hz: Reloj de Longitud
+            tickLength(lengthEnabled1, lengthTimer1, channel1On);
+            tickLength(lengthEnabled2, lengthTimer2, channel2On);
+            tickLength(lengthEnabled3, lengthTimer3, channel3On);
+            tickLength(lengthEnabled4, lengthTimer4, channel4On);
 
-        switch (frameSequencerStep) {
-            case 0:
-            case 4:
-                // 256 Hz: Reloj de Longitud
-                tickLength(lengthEnabled1, lengthTimer1, channel1On);
-                tickLength(lengthEnabled2, lengthTimer2, channel2On);
-                tickLength(lengthEnabled3, lengthTimer3, channel3On);
-                tickLength(lengthEnabled4, lengthTimer4, channel4On);
-                break;
-            case 2:
-            case 6:
-                // 256 Hz: Reloj de Longitud
-                tickLength(lengthEnabled1, lengthTimer1, channel1On);
-                tickLength(lengthEnabled2, lengthTimer2, channel2On);
-                tickLength(lengthEnabled3, lengthTimer3, channel3On);
-                tickLength(lengthEnabled4, lengthTimer4, channel4On);
-                
-                // 128 Hz: Reloj de Barrido (Sweep)
-                tickSweep();
-                break;
-            case 7:
-                // 64 Hz: Reloj de Envolventes de Volumen
-                tickEnvelope(envelopePeriod1, envelopeTimer1, currentVolume1, volume1, envelopeDirection1);
-                tickEnvelope(envelopePeriod2, envelopeTimer2, currentVolume2, volume2, envelopeDirection2);
-                tickEnvelope(envelopePeriod4, envelopeTimer4, currentVolume4, volume4, envelopeDirection4);
-                break;
-        }
-        frameSequencerStep = (frameSequencerStep + 1) % 8;
+            // 128 Hz: Reloj de Barrido (Sweep)
+            tickSweep();
+            break;
+        case 7:
+            // 64 Hz: Reloj de Envolventes de Volumen
+            tickEnvelope(envelopePeriod1, envelopeTimer1, currentVolume1, volume1, envelopeDirection1);
+            tickEnvelope(envelopePeriod2, envelopeTimer2, currentVolume2, volume2, envelopeDirection2);
+            tickEnvelope(envelopePeriod4, envelopeTimer4, currentVolume4, volume4, envelopeDirection4);
+            break;
     }
+    frameSequencerStep = (frameSequencerStep + 1) & 7;
 }
 
 void APU::runMixer(int cycles) {
     sampleCounter += cycles;
-    const int CYCLES_PER_SAMPLE = 4194304 / 44100;
 
     while (sampleCounter >= CYCLES_PER_SAMPLE) {
         sampleCounter -= CYCLES_PER_SAMPLE;
-
-        float sample1 = 0.0f;
-        float sample2 = 0.0f;
-        float sample3 = 0.0f;
-        float sample4 = 0.0f;
-
-        // Muestra del Canal 1
-        if (channel1On && volume1 > 0.0f) {
-            int dutyIndex1 = (NR11 >> 6) & 0x03;
-            sample1 = dutyCycles[dutyIndex1][dutyPointer1] * volume1;
-        }
-
-        // Muestra del Canal 2
-        if (channel2On && volume2 > 0.0f) {
-            int dutyIndex2 = (NR21 >> 6) & 0x03;
-            sample2 = dutyCycles[dutyIndex2][dutyPointer2] * volume2;
-        }
-
-        // Muestra del Canal 3
-        if (channel3On && (NR30 & 0x80)) {
-            Byte waveByte = sampleBuffer; 
-            
-            int nibble = (wavePointer % 2 == 0) ? (waveByte >> 4) : (waveByte & 0x0F);
-            int volumeCode = (NR32 >> 5) & 0x03;
-            int shiftedNibble = 0;
-
-            switch (volumeCode) {
-                case 0: shiftedNibble = 0; break;           
-                case 1: shiftedNibble = nibble; break;      
-                case 2: shiftedNibble = nibble >> 1; break; 
-                case 3: shiftedNibble = nibble >> 2; break; 
-            }
-
-            sample3 = (shiftedNibble / 7.5f) - 1.0f;
-        }
-
-        // Muestra del Canal 4
-        if (channel4On && volume4 > 0.0f) {
-            sample4 = ((lfsr & 1) == 0 ? 1.0f : -1.0f) * volume4;
-        }
-
-        // ==========================================
-        // 2.1 DISTRIBUCIÓN ESTÉREO (PANNING - NR51)
-        // ==========================================
-        float leftMix = 0.0f;
-        float rightMix = 0.0f;
-
-        if (NR51 & 0x10) leftMix += sample1; 
-        if (NR51 & 0x01) rightMix += sample1; 
-        if (NR51 & 0x20) leftMix += sample2;  
-        if (NR51 & 0x02) rightMix += sample2; 
-        if (NR51 & 0x40) leftMix += sample3;  
-        if (NR51 & 0x04) rightMix += sample3; 
-        if (NR51 & 0x80) leftMix += sample4;  
-        if (NR51 & 0x08) rightMix += sample4; 
-
-        // ==========================================
-        // 2.2 VOLUMEN MAESTRO (FADE-OUT - NR50)
-        // ==========================================
-        float masterLeftVol = ((NR50 >> 4) & 0x07) / 7.0f;  
-        float masterRightVol = (NR50 & 0x07) / 7.0f;
-
-        float finalLeft = leftMix * masterLeftVol * 0.1f;
-        float finalRight = rightMix * masterRightVol * 0.1f;
-
-        audioBuffer.push_back(finalLeft);
-        audioBuffer.push_back(finalRight);
-
-        // Prevenir crecimiento descontrolado si no hay consumidor activo (ej. durante tests)
-        if (audioBuffer.size() > MAX_AUDIO_BUFFER_SAMPLES) {
-            audioBuffer.erase(audioBuffer.begin(), audioBuffer.begin() + 1024);
-        }
+        mixAudioSample();
     }
 }
 
+void APU::mixAudioSample() {
+    float sample1 = 0.0f;
+    float sample2 = 0.0f;
+    float sample3 = 0.0f;
+    float sample4 = 0.0f;
+
+    // Muestra del Canal 1
+    if (channel1On && volume1 > 0.0f) {
+        int dutyIndex1 = (NR11 >> 6) & 0x03;
+        sample1 = dutyCycles[dutyIndex1][dutyPointer1] * volume1;
+    }
+
+    // Muestra del Canal 2
+    if (channel2On && volume2 > 0.0f) {
+        int dutyIndex2 = (NR21 >> 6) & 0x03;
+        sample2 = dutyCycles[dutyIndex2][dutyPointer2] * volume2;
+    }
+
+    // Muestra del Canal 3
+    if (channel3On && (NR30 & 0x80)) {
+        Byte waveByte = sampleBuffer;
+
+        int nibble = (wavePointer % 2 == 0) ? (waveByte >> 4) : (waveByte & 0x0F);
+        int volumeCode = (NR32 >> 5) & 0x03;
+        int shiftedNibble = 0;
+
+        switch (volumeCode) {
+            case 0: shiftedNibble = 0; break;
+            case 1: shiftedNibble = nibble; break;
+            case 2: shiftedNibble = nibble >> 1; break;
+            case 3: shiftedNibble = nibble >> 2; break;
+        }
+
+        sample3 = (shiftedNibble / 7.5f) - 1.0f;
+    }
+
+    // Muestra del Canal 4
+    if (channel4On && volume4 > 0.0f) {
+        sample4 = ((lfsr & 1) == 0 ? 1.0f : -1.0f) * volume4;
+    }
+
+    // ==========================================
+    // 2.1 DISTRIBUCIÓN ESTÉREO (PANNING - NR51)
+    // ==========================================
+    float leftMix = 0.0f;
+    float rightMix = 0.0f;
+
+    if (NR51 & 0x10) leftMix += sample1;
+    if (NR51 & 0x01) rightMix += sample1;
+    if (NR51 & 0x20) leftMix += sample2;
+    if (NR51 & 0x02) rightMix += sample2;
+    if (NR51 & 0x40) leftMix += sample3;
+    if (NR51 & 0x04) rightMix += sample3;
+    if (NR51 & 0x80) leftMix += sample4;
+    if (NR51 & 0x08) rightMix += sample4;
+
+    // ==========================================
+    // 2.2 VOLUMEN MAESTRO (FADE-OUT - NR50)
+    // ==========================================
+    float masterLeftVol = ((NR50 >> 4) & 0x07) / 7.0f;
+    float masterRightVol = (NR50 & 0x07) / 7.0f;
+
+    float finalLeft = leftMix * masterLeftVol * 0.1f;
+    float finalRight = rightMix * masterRightVol * 0.1f;
+
+    // Si el ring buffer está lleno (ej. durante tests), descartamos el bloque más antiguo en O(1)
+    if (availableSamples + 2 > MAX_AUDIO_BUFFER_SAMPLES) {
+        constexpr size_t DROP_SAMPLES = 1024;
+        const size_t dropCount = std::min(availableSamples, DROP_SAMPLES);
+        readPos = (readPos + dropCount) & AUDIO_BUFFER_MASK;
+        availableSamples -= dropCount;
+    }
+
+    audioBuffer[writePos] = finalLeft;
+    writePos = (writePos + 1) & AUDIO_BUFFER_MASK;
+    audioBuffer[writePos] = finalRight;
+    writePos = (writePos + 1) & AUDIO_BUFFER_MASK;
+    availableSamples += 2;
+}
+
 size_t APU::readAudioSamples(float* destination, size_t count) {
-    if (!destination || count == 0 || audioBuffer.empty()) {
+    if (!destination || count == 0 || availableSamples == 0) {
         return 0;
     }
-    size_t samplesToRead = std::min(count, audioBuffer.size());
-    std::copy(audioBuffer.begin(), audioBuffer.begin() + samplesToRead, destination);
-    audioBuffer.erase(audioBuffer.begin(), audioBuffer.begin() + samplesToRead);
+
+    const size_t samplesToRead = std::min(count, availableSamples);
+    const size_t firstChunk = std::min(samplesToRead, MAX_AUDIO_BUFFER_SAMPLES - readPos);
+    std::copy_n(&audioBuffer[readPos], firstChunk, destination);
+
+    const size_t secondChunk = samplesToRead - firstChunk;
+    if (secondChunk > 0) {
+        std::copy_n(&audioBuffer[0], secondChunk, destination + firstChunk);
+    }
+
+    readPos = (readPos + samplesToRead) & AUDIO_BUFFER_MASK;
+    availableSamples -= samplesToRead;
     return samplesToRead;
 }
 
 size_t APU::getAvailableAudioSamples() const {
-    return audioBuffer.size();
+    return availableSamples;
 }
 
 void APU::clearAudioBuffer() {
-    audioBuffer.clear();
+    readPos = 0;
+    writePos = 0;
+    availableSamples = 0;
 }
 

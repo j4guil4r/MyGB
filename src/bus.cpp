@@ -7,10 +7,48 @@ Bus::Bus() {
     wram.fill(0);
     oam.fill(0);
     hram.fill(0);
+
+    readPage.fill(nullptr);
+    for (size_t page = 0xC0; page <= 0xDF; ++page) {
+        readPage[page] = &wram[(page - 0xC0) * 256];
+    }
+
+    cartridge.setRomMappingCallback(&Bus::onRomMappingChanged, this);
 }
 
+void Bus::onRomMappingChanged(void* context) {
+    static_cast<Bus*>(context)->updateRomPages();
+}
 
-Byte Bus::read(Word addr) const {
+void Bus::updateRomPages() {
+    const uint8_t* romData = cartridge.getRomData();
+    const size_t romSize = cartridge.getRomSize();
+    const size_t bank0Offset = cartridge.getRomBank0Offset();
+    const size_t bankNOffset = cartridge.getRomBankNOffset();
+
+    const bool romStorageChanged = (romData != cachedRomData) || (romSize != cachedRomSize);
+
+    if (romStorageChanged || bank0Offset != cachedBank0Offset) {
+        for (size_t page = 0x00; page < 0x40; ++page) {
+            const size_t offset = bank0Offset + (page * 256);
+            readPage[page] = (romData && (offset + 256 <= romSize)) ? (romData + offset) : nullptr;
+        }
+        cachedBank0Offset = bank0Offset;
+    }
+
+    if (romStorageChanged || bankNOffset != cachedBankNOffset) {
+        for (size_t page = 0x40; page < 0x80; ++page) {
+            const size_t offset = bankNOffset + ((page - 0x40) * 256);
+            readPage[page] = (romData && (offset + 256 <= romSize)) ? (romData + offset) : nullptr;
+        }
+        cachedBankNOffset = bankNOffset;
+    }
+
+    cachedRomData = romData;
+    cachedRomSize = romSize;
+}
+
+Byte Bus::readSlow(Word addr) const {
     if (addr == 0xFF01) {
         return serialData;
     }

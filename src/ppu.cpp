@@ -1,4 +1,6 @@
 #include "ppu.h"
+#include <algorithm>
+#include <cstddef>
 #include <stdio.h>
 #include <cmath>
 #include <iostream>
@@ -151,41 +153,49 @@ void PPU::drawSprites() {
 }
 
 void PPU::drawScanline() {
+    uint32_t* rowPtr = &framebuffer[static_cast<size_t>(ly) * GB_WIDTH];
+
     // El bit 0 del registro LCDC (0xFF40) controla si el fondo se dibuja o no.
     if ((lcdc & 0x01) == 0) {
-        // Si está apagado, la Game Boy original dibuja la línea de color blanco (o gris clarito)
-        for (int x = 0; x < GB_WIDTH; x++) {
-            framebuffer[(ly * GB_WIDTH) + x] = GB_COLOR_0; // Blanco ARGB
-        }
+        std::fill_n(rowPtr, GB_WIDTH, GB_COLOR_0);
         return;
     }
 
-    // 2. ¿Dónde está el Mapa de Tiles (Tile Map) en la memoria?
-    // El bit 3 del LCDC nos dice si el mapa base está en 0x9800 o en 0x9C00
-    Word tileMapBase = (lcdc & 0x08) ? 0x9C00 : 0x9800;
+    const uint32_t bgPalette[4] = {
+        GB_PALETTE[bgp & 0x03],
+        GB_PALETTE[(bgp >> 2) & 0x03],
+        GB_PALETTE[(bgp >> 4) & 0x03],
+        GB_PALETTE[(bgp >> 6) & 0x03]
+    };
 
-    // 3. ¿Dónde están los dibujos de los Tiles (Tile Data) en la memoria?
-    // El bit 4 del LCDC nos dice de dónde sacar los píxeles crudos (0x8000 o 0x8800)
-    Word tileDataBase = (lcdc & 0x10) ? 0x8000 : 0x8800;
+    const Word tileMapBase = (lcdc & 0x08) ? 0x9C00 : 0x9800;
+    const bool unsignedTileData = (lcdc & 0x10) != 0;
+    const Byte yPos = static_cast<Byte>(ly + scy);
+    const size_t tileMapRow = static_cast<size_t>(tileMapBase - 0x8000) + ((yPos >> 3) * 32);
+    const size_t lineByteOffset = static_cast<size_t>(yPos & 0x07) * 2;
 
-    // 4. Calcular la posición real en el mapa usando el Scroll
-    // SCY (0xFF42) es el desplazamiento vertical de la cámara.
-    // Sumamos la línea actual de la pantalla (LY) con el Scroll para saber qué fila del mapa mirar.
-    Byte yPos = ly + scy;
+    Byte xPos = scx;
+    Byte data1 = 0;
+    Byte data2 = 0;
 
-    // El mapa es una cuadrícula de 32x32 Tiles. Cada Tile tiene 8x8 píxeles.
-    // Dividiendo yPos entre 8, sabemos en qué "fila de Tiles" estamos (de la 0 a la 31).
-    Word tileRow = (yPos / 8) * 32;
+    auto fetchTile = [&](Byte xCoord) {
+        const Byte tileNumber = vram[tileMapRow + (xCoord >> 3)];
+        const size_t tileOffset = unsignedTileData
+            ? static_cast<size_t>(tileNumber) * 16
+            : static_cast<size_t>(0x1000 + (static_cast<int8_t>(tileNumber) * 16));
+        data1 = vram[tileOffset + lineByteOffset];
+        data2 = vram[tileOffset + lineByteOffset + 1];
+    };
 
-    // 5. Dibujar los 160 píxeles horizontales de esta línea (ly)
-    for (int x = 0; x < GB_WIDTH; x++) {
-        Byte xPos = x + scx;
-        Word tileAddress = tileMapBase + tileRow + (xPos >> 3);
-        
-        Byte tileNumber = readVRAM(tileAddress);
-        Byte line = yPos % 8;
-
-        framebuffer[(ly * GB_WIDTH) + x] = getTilePixelColor(tileNumber, tileDataBase, line, xPos, bgp);
+    fetchTile(xPos);
+    for (int x = 0; x < GB_WIDTH; ++x) {
+        if (x > 0 && (xPos & 0x07) == 0) {
+            fetchTile(xPos);
+        }
+        const int colorBit = 7 - (xPos & 0x07);
+        const int colorNum = (((data2 >> colorBit) & 1) << 1) | ((data1 >> colorBit) & 1);
+        rowPtr[x] = bgPalette[colorNum];
+        ++xPos;
     }
 }
 
@@ -237,12 +247,14 @@ void PPU::step(int cycles) {
     }
 
     dots += cycles;
+    bool stateChanged = false;
 
     switch (currentMode) {
         case PPUMode::OAM:
             if (dots >= 80) {
                 dots -= 80;
                 currentMode = PPUMode::Transfer;
+                stateChanged = true;
             }
             break;
 
@@ -253,6 +265,7 @@ void PPU::step(int cycles) {
                 drawScanline(); 
                 drawWindow();
                 drawSprites();
+                stateChanged = true;
             }
             break;
 
@@ -268,6 +281,7 @@ void PPU::step(int cycles) {
                 } else {
                     currentMode = PPUMode::OAM;
                 }
+                stateChanged = true;
             }
             break;
 
@@ -280,12 +294,15 @@ void PPU::step(int cycles) {
                     ly = 0;
                     currentMode = PPUMode::OAM;
                 }
+                stateChanged = true;
             }
             break;
     }
 
-    setMode(static_cast<Byte> (currentMode));
-    updateStatInterrupt();
+    if (stateChanged) {
+        setMode(static_cast<Byte>(currentMode));
+        updateStatInterrupt();
+    }
 }
 
 Byte PPU::read(Word address) const {

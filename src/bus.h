@@ -1,5 +1,7 @@
 #pragma once
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <vector>
 #include <string>
 #include <iostream>
@@ -16,11 +18,21 @@ public:
 
     Bus();
     ~Bus() = default;
+    Bus(const Bus&) = delete;
+    Bus& operator=(const Bus&) = delete;
 
     Cartridge cartridge;    
 
-    [[nodiscard]] Byte read(Word addr) const;
+    [[nodiscard]] inline Byte read(Word addr) const {
+        if (const uint8_t* page = readPage[addr >> 8]) {
+            return page[addr & 0x00FF];
+        }
+        return readSlow(addr);
+    }
     void write(Word addr, Byte data);
+
+    [[nodiscard]] inline Byte getIE() const noexcept { return ieRegister; }
+    [[nodiscard]] inline Byte getIF() const noexcept { return ifRegister; }
 
     std::string getSerialOutput () const;
     //void clearSerialOutput() { serialOutput = ""; }
@@ -84,6 +96,16 @@ public:
 
     //uint64_t systemCycles = 0;
 private:
+    std::array<const uint8_t*, 256> readPage{};
+    const uint8_t* cachedRomData = nullptr;
+    size_t cachedRomSize = 0;
+    size_t cachedBank0Offset = static_cast<size_t>(-1);
+    size_t cachedBankNOffset = static_cast<size_t>(-1);
+
+    [[nodiscard]] Byte readSlow(Word addr) const;
+    void updateRomPages();
+    static void onRomMappingChanged(void* context);
+
     std::string serialOutput = "";
     Byte serialData = 0x00;
 };

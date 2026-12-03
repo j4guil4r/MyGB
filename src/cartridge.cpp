@@ -47,6 +47,9 @@ bool Cartridge::loadROM(const std::string& filepath){
     rom.resize(size);
     memblock = reinterpret_cast<char*>(rom.data()); 
     if(!file.read(memblock, size)) {
+        rom.clear();
+        mbc.reset();
+        notifyRomMappingChanged();
         return false;
     }
 
@@ -58,6 +61,7 @@ bool Cartridge::loadROM(const std::string& filepath){
 
     if(hasBattery) loadBattery();
 
+    notifyRomMappingChanged();
     return true;
 }
 
@@ -120,6 +124,9 @@ Byte Cartridge::read(Word address) const {
 void Cartridge::write(Word address, Byte value) {
     if(mbc){
         mbc->write(address, value);
+        if (address >= 0x2000 && address <= 0x7FFF) {
+            notifyRomMappingChanged();
+        }
         return;
     }
 
@@ -132,4 +139,23 @@ void Cartridge::write(Word address, Byte value) {
             if (offset < externalRAM.size()) externalRAM[offset] = value;
         }
     }
+}
+
+void Cartridge::setRomMappingCallback(RomMappingCallback callback, void* context) noexcept {
+    romMappingCallback = callback;
+    romMappingContext = context;
+}
+
+void Cartridge::notifyRomMappingChanged() const {
+    if (romMappingCallback) {
+        romMappingCallback(romMappingContext);
+    }
+}
+
+size_t Cartridge::getRomBank0Offset() const {
+    return mbc ? mbc->getRomBank0Offset() : 0;
+}
+
+size_t Cartridge::getRomBankNOffset() const {
+    return mbc ? mbc->getRomBankNOffset() : 0x4000;
 }

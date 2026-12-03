@@ -924,76 +924,68 @@ void CPU::addHL(Word value) {
 }
 
 void CPU::handleInterrupts() {
-    if (bus.ppu.requestVBlankInterrupt) {
-        Byte currentIF = bus.read(0xFF0F);
-        bus.write(0xFF0F, currentIF | 0x01); 
-        bus.ppu.requestVBlankInterrupt = false; 
+    if (bus.ppu.requestVBlankInterrupt) [[unlikely]] {
+        bus.requestInterrupt(0);
+        bus.ppu.requestVBlankInterrupt = false;
     }
 
-    if (bus.ppu.requestStatInterrupt) {
-        Byte currentIF = bus.read(0xFF0F);
-        bus.write(0xFF0F, currentIF | 0x02); 
+    if (bus.ppu.requestStatInterrupt) [[unlikely]] {
+        bus.requestInterrupt(1);
         bus.ppu.requestStatInterrupt = false;
     }
-    // Leemos IE (Enabled) e IF (Request) desde el Bus
-    Byte IE = bus.read(0xFFFF);
-    Byte IF = bus.read(0xFF0F);
 
-    if ((IE & IF & 0x10) != 0) {
+    // Fast-path: evita lecturas completas por Bus cuando no hay interrupciones pendientes
+    const Byte pending = bus.getIE() & bus.getIF() & 0x1F;
+    if (pending == 0) [[likely]] {
+        return;
+    }
+
+    if ((pending & 0x10) != 0) {
         isStopped = false;
     }
 
-    if ((IE & IF & 0x1F) != 0) {
-        isHalted = false;
-    }
+    isHalted = false;
 
     // Si las interrupciones están apagadas, no hacemos nada
     if (!ime) return;
 
-    // Miramos si hay alguna interrupción activa QUE ADEMÁS esté habilitada
-    // (Ej: Si VBlank (bit 0) está en 1 en ambos registros)
-    if (IE & IF & 0x1F) { // 0x1F son los 5 bits de interrupciones válidos
-        ime = false;
+    ime = false;
 
-        tick();
-        tick();
-        tick();
+    tick();
+    tick();
+    tick();
 
-        // Identificamos cual fue (VBlank es la más prioritaria, bit 0)
-        Byte interruptMask = IE & IF;
+    Word vector = 0x0000;
 
-        Word vector = 0x0000;
-
-        // Bit 0: VBlank (INT 40h)
-        if (interruptMask & 0x01) {
-            bus.write(0xFF0F, bus.read(0xFF0F) & ~0x01); // Limpiamos el flag (ack)
-            vector = 0x0040;
-        }
-        // Bit 1: LCD STAT (INT 48h)
-        else if (interruptMask & 0x02) {
-            bus.write(0xFF0F, bus.read(0xFF0F) & ~0x02);
-            vector = 0x0048;
-        }
-        // Bit 2: Timer (INT 50h)
-        else if (interruptMask & 0x04) {
-            bus.write(0xFF0F, bus.read(0xFF0F) & ~0x04);
-            vector = 0x0050;
-        }
-        // Bit 3: Serial (INT 58h)
-        else if (interruptMask & 0x08) {
-            bus.write(0xFF0F, bus.read(0xFF0F) & ~0x08);
-            vector = 0x0058;
-        }
-        // Bit 4: Joypad (INT 60h)
-        else if (interruptMask & 0x10) {
-            bus.write(0xFF0F, bus.read(0xFF0F) & ~0x10);
-            vector = 0x0060;
-        }
-
-        // Saltar
-        pushStack(PC);
-        PC = vector;
+    // Bit 0: VBlank (INT 40h)
+    if (pending & 0x01) {
+        bus.write(0xFF0F, bus.getIF() & ~0x01); // Limpiamos el flag (ack)
+        vector = 0x0040;
     }
+    // Bit 1: LCD STAT (INT 48h)
+    else if (pending & 0x02) {
+        bus.write(0xFF0F, bus.getIF() & ~0x02);
+        vector = 0x0048;
+    }
+    // Bit 2: Timer (INT 50h)
+    else if (pending & 0x04) {
+        bus.write(0xFF0F, bus.getIF() & ~0x04);
+        vector = 0x0050;
+    }
+    // Bit 3: Serial (INT 58h)
+    else if (pending & 0x08) {
+        bus.write(0xFF0F, bus.getIF() & ~0x08);
+        vector = 0x0058;
+    }
+    // Bit 4: Joypad (INT 60h)
+    else if (pending & 0x10) {
+        bus.write(0xFF0F, bus.getIF() & ~0x10);
+        vector = 0x0060;
+    }
+
+    // Saltar
+    pushStack(PC);
+    PC = vector;
 }
 
 // ========= Nueva tabla ========= //

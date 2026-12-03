@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <vector>
 #include <string>
 #include <cstdint>
@@ -7,6 +8,9 @@
 #include "mbc/mbc.h"
 
 class Cartridge {
+public:
+    using RomMappingCallback = void (*)(void*);
+
 private:
     std::vector<Byte> rom;
     std::vector<Byte> externalRAM;
@@ -27,6 +31,10 @@ private:
     // --- El Polimorfismo mbc ---
     std::unique_ptr<MBC> mbc;
 
+    RomMappingCallback romMappingCallback = nullptr;
+    void* romMappingContext = nullptr;
+    void notifyRomMappingChanged() const;
+
 public:
     Cartridge();
     ~Cartridge();
@@ -35,6 +43,13 @@ public:
     void saveBattery();
     Byte read(Word address) const;
     void write(Word address, Byte value);
+
+    void setRomMappingCallback(RomMappingCallback callback, void* context) noexcept;
+
+    [[nodiscard]] const Byte* getRomData() const noexcept { return rom.data(); }
+    [[nodiscard]] size_t getRomSize() const noexcept { return rom.size(); }
+    [[nodiscard]] size_t getRomBank0Offset() const;
+    [[nodiscard]] size_t getRomBankNOffset() const;
 
     // getters
     std::string getTitle() const {return title;}
