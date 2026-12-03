@@ -3,3 +3,4 @@ build/
 *.gb
 .vscode/
 tests/output.txt
+build-profile/
