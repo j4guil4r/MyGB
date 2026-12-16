@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+    <head>
+	<meta charset="UTF-8">
+	<title>MyGB front</title>
+	<link rel="stylesheet" href="../styles.css">
+    </head>
+    <body>
+	<div>
+	    <label for="rom-input" class="upload-btn"> Sube el juego </label>
+	    <input type="file" id="rom-input" accept=".gb" hidden>
+	    <span id="rom-name"></span>
+	</div>
+
+	<canvas 
+	    id="screen" 
+	    width="160"
+	    height="144"
+	></canvas>
+
+	<div class="controls">
+	    <strong>Controles:</strong> 
+	    Flechas: Cruceta &nbsp;|&nbsp; 
+	    <strong>Z</strong>: A &nbsp;|&nbsp; 
+	    <strong>X</strong>: B &nbsp;|&nbsp; 
+	    <strong>A</strong>: Select &nbsp;|&nbsp; 
+	    <strong>S</strong>: Start 
+	</div>
+
+
+	<script src="mygb.js"></script>
+	<script type="module" src="dist/main.js"></script>
+    </body>
+</html>
