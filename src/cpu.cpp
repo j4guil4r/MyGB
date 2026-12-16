@@ -1215,7 +1215,7 @@ void CPU::OP_CCF()       {
 // =========================================================
 // Opcodes 0x40 - 0x4F
 // =========================================================
-void CPU::OP_LD_B_B() {B = B;}
+void CPU::OP_LD_B_B() {}
 void CPU::OP_LD_B_C() {B = C;}
 void CPU::OP_LD_B_D() {B = D;}
 void CPU::OP_LD_B_E() {B = E;}
@@ -1224,7 +1224,7 @@ void CPU::OP_LD_B_L() {B = L;}
 void CPU::OP_LD_B_aHL(){B = read(getHL());}
 void CPU::OP_LD_B_A() {B = A;}
 void CPU::OP_LD_C_B() {C = B;}
-void CPU::OP_LD_C_C() {C = C;}
+void CPU::OP_LD_C_C() {}
 void CPU::OP_LD_C_D() {C = D;}
 void CPU::OP_LD_C_E() {C = E;}
 void CPU::OP_LD_C_H() {C = H;}
@@ -1237,7 +1237,7 @@ void CPU::OP_LD_C_A() {C = A;}
 // =========================================================
 void CPU::OP_LD_D_B() { D = B; }
 void CPU::OP_LD_D_C() { D = C; }
-void CPU::OP_LD_D_D() { D = D; }
+void CPU::OP_LD_D_D() {}
 void CPU::OP_LD_D_E() { D = E; }
 void CPU::OP_LD_D_H() { D = H; }
 void CPU::OP_LD_D_L() { D = L; }
@@ -1246,7 +1246,7 @@ void CPU::OP_LD_D_A() {D = A;}
 void CPU::OP_LD_E_B() {E = B;}
 void CPU::OP_LD_E_C() {E = C;}
 void CPU::OP_LD_E_D() {E = D;}
-void CPU::OP_LD_E_E() {E = E;}
+void CPU::OP_LD_E_E() {}
 void CPU::OP_LD_E_H() {E = H;}
 void CPU::OP_LD_E_L() {E = L;}
 void CPU::OP_LD_E_aHL() { E = read(getHL());}
@@ -1259,7 +1259,7 @@ void CPU::OP_LD_H_B()   { H = B;}
 void CPU::OP_LD_H_C()   { H = C;}
 void CPU::OP_LD_H_D()   { H = D;}
 void CPU::OP_LD_H_E()   { H = E;}
-void CPU::OP_LD_H_H()   { H = H;}
+void CPU::OP_LD_H_H()   {}
 void CPU::OP_LD_H_L()   { H = L;}
 void CPU::OP_LD_H_aHL() { H = read(getHL()); }
 void CPU::OP_LD_H_A()   { H = A; }
@@ -1268,7 +1268,7 @@ void CPU::OP_LD_L_C()   { L = C; }
 void CPU::OP_LD_L_D()   { L = D; }
 void CPU::OP_LD_L_E()   { L = E; }
 void CPU::OP_LD_L_H()   { L = H; }
-void CPU::OP_LD_L_L()   { L = L; }
+void CPU::OP_LD_L_L()   {}
 void CPU::OP_LD_L_aHL() { L = read(getHL()); }
 void CPU::OP_LD_L_A()   { L = A; }
 
@@ -1304,7 +1304,7 @@ void CPU::OP_LD_A_E()   { A = E; }
 void CPU::OP_LD_A_H()   { A = H; }
 void CPU::OP_LD_A_L()   { A = L; }
 void CPU::OP_LD_A_aHL() { A = read(getHL());}
-void CPU::OP_LD_A_A()   { A = A; }
+void CPU::OP_LD_A_A()   {}
 
 // =========================================================
 // Opcodes 0x80 - 0x8F

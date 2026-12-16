@@ -16,7 +16,7 @@ Cartridge::~Cartridge(){
 }
 
 void Cartridge::loadBattery(){
-    if(!hasBattery || externalRAM.empty()) return;
+    if(!hasBattery || externalRAM.empty() || saveFilepath.empty()) return;
 
     std::ifstream file(saveFilepath, std::ios::binary);
     if (file.is_open()) {
@@ -28,7 +28,7 @@ void Cartridge::loadBattery(){
 }
 
 void Cartridge::saveBattery() {
-    if (!hasBattery || externalRAM.empty()) return;
+    if (!hasBattery || externalRAM.empty() || saveFilepath.empty()) return;
 
     std::ofstream file(saveFilepath, std::ios::binary | std::ios::trunc);
     if (file.is_open()) {
@@ -42,17 +42,24 @@ bool Cartridge::loadROM(const std::string& filepath){
     if(!file.is_open()) return false;
 
     std::streamsize size = file.tellg();
+    if (size < 0x0150) {
+        return false;
+    }
     file.seekg(0, std::ios::beg);
 
-    rom.resize(size);
+    rom.resize(static_cast<size_t>(size));
     memblock = reinterpret_cast<char*>(rom.data()); 
     if(!file.read(memblock, size)) {
         rom.clear();
+        externalRAM.clear();
         mbc.reset();
+        hasBattery = false;
+        saveFilepath.clear();
         notifyRomMappingChanged();
         return false;
     }
 
+    hasBattery = false;
     parseHeader();
 
     size_t dotPos = filepath.find_last_of('.');
@@ -61,6 +68,27 @@ bool Cartridge::loadROM(const std::string& filepath){
 
     if(hasBattery) loadBattery();
 
+    notifyRomMappingChanged();
+    return true;
+}
+
+bool Cartridge::loadROM(const uint8_t* data, size_t size) {
+    if (!data || size < 0x0150) {
+        rom.clear();
+        externalRAM.clear();
+        mbc.reset();
+        title.clear();
+        saveFilepath.clear();
+        hasBattery = false;
+        notifyRomMappingChanged();
+        return false;
+    }
+
+    rom.assign(data, data + size);
+    saveFilepath.clear();
+    hasBattery = false;
+
+    parseHeader();
     notifyRomMappingChanged();
     return true;
 }

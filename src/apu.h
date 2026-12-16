@@ -72,7 +72,6 @@ private:
     // --- Variables de Longitud CH2 ---
     int lengthTimer2 = 0;
     bool lengthEnabled2 = false;
-    int lengthCounterTick2 = 0;
 
     // --- CANAL 3: Wave Channel (Forma de Onda Personalizada) ---
     Byte NR30; // 0xFF1A - DAC Power (Encendido/Apagado)
@@ -93,7 +92,6 @@ private:
     // Variables de Longitud CH3
     int lengthTimer3 = 0;
     bool lengthEnabled3 = false;
-    int lengthCounterTick3 = 0;
 
     // --- CANAL 4: Ruido (Noise Channel) ---
     Byte NR41; // 0xFF20 - Longitud
@@ -115,7 +113,6 @@ private:
     // --- Variables de Longitud CH4 ---
     int lengthTimer4 = 0;
     bool lengthEnabled4 = false;
-    int lengthCounterTick4 = 0;
 
     // Variables de Control Maestro
     Byte NR50;

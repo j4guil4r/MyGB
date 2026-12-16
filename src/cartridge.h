@@ -40,6 +40,7 @@ public:
     ~Cartridge();
 
     bool loadROM(const std::string& filepath);
+    bool loadROM(const uint8_t* data, size_t size);
     void saveBattery();
     Byte read(Word address) const;
     void write(Word address, Byte value);

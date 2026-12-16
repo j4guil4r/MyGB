@@ -82,6 +82,4 @@ private:
     uint32_t getTilePixelColor(Byte tileNumber, Word tileDataBase, Byte line, Byte xPixel, Byte paletteReg);
 
     bool prevStatLine = false;
-    
-    int turnOnDelay = 0;
 };

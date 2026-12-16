@@ -4,3 +4,8 @@ build/
 .vscode/
 tests/output.txt
 build-profile/
+web/mygb.js
+web/mygb.wasm
+.cache/
+web/node_modules/
+web/dist/
