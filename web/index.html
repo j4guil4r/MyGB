@@ -1,34 +1,65 @@
 <!DOCTYPE html>
 <html lang="es">
-    <head>
-	<meta charset="UTF-8">
-	<title>MyGB front</title>
-	<link rel="stylesheet" href="../styles.css">
-    </head>
-    <body>
-	<div>
-	    <label for="rom-input" class="upload-btn"> Sube el juego </label>
-	    <input type="file" id="rom-input" accept=".gb" hidden>
-	    <span id="rom-name"></span>
-	</div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MyGB — Emulador de Game Boy (DMG) Online en WebAssembly</title>
+    <meta
+      name="description"
+      content="Juega tus ROMs de Game Boy (.gb) directo en el navegador. Emulador cycle-accurate escrito en C++20 y compilado a WebAssembly: carga tu juego, juega, así de simple."
+    />
 
-	<canvas 
-	    id="screen" 
-	    width="160"
-	    height="144"
-	></canvas>
+    <meta property="og:title" content="MyGB — Emulador de Game Boy Online" />
+    <meta
+      property="og:description"
+      content="Emulador de Game Boy (DMG) en C++20 y WebAssembly. Todo corre local en tu navegador, sin subir ROMs."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://j4guil4r.github.io/MyGB/" />
+    <!-- <meta property="og:image" content="https://j4guil4r.github.io/MyGB/preview.png" /> -->
+    <meta name="twitter:card" content="summary" />
 
-	<div class="controls">
-	    <strong>Controles:</strong> 
-	    Flechas: Cruceta &nbsp;|&nbsp; 
-	    <strong>Z</strong>: A &nbsp;|&nbsp; 
-	    <strong>X</strong>: B &nbsp;|&nbsp; 
-	    <strong>A</strong>: Select &nbsp;|&nbsp; 
-	    <strong>S</strong>: Start 
-	</div>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23346547'/><rect x='3' y='3' width='10' height='8' fill='%239bbc0f'/></svg>"/>
 
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>MyGB</h1>
+        <p>Emulador de Game Boy (DMG) en WebAssembly.</p>
+      </header>
 
-	<script src="mygb.js"></script>
-	<script type="module" src="dist/main.js"></script>
-    </body>
+      <div>
+        <label for="rom-input" class="upload-btn">Sube el juego</label>
+        <input type="file" id="rom-input" accept=".gb" hidden />
+        <span id="rom-name"></span>
+      </div>
+
+      <canvas id="screen" width="160" height="144"></canvas>
+
+      <div class="controls">
+        <strong>Controles:</strong>
+        Flechas: Cruceta &nbsp;|&nbsp;
+        <strong>Z</strong>: A &nbsp;|&nbsp;
+        <strong>X</strong>: B &nbsp;|&nbsp;
+        <strong>A</strong>: Select &nbsp;|&nbsp;
+        <strong>S</strong>: Start
+      </div>
+
+      <p>
+        Carga tu juego, juega, así de simple. Todo corre en tu navegador sin subir archivos a ningún servidor.
+      </p>
+    </main>
+
+    <footer>
+      <a href="https://github.com/j4guil4r/MyGB" target="_blank" rel="noopener noreferrer">
+        Código fuente en GitHub
+      </a>
+    </footer>
+
+    <script src="mygb.js"></script>
+    <script type="module" src="dist/main.js"></script>
+  </body>
 </html>
+
